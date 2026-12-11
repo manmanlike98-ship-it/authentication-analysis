@@ -170,6 +170,26 @@ class CanvasUI {
     this.hitKill = !!killed;
   }
 
+  _skinLabel(G) {
+    return G.weapon.cx36Reward.equipped ? 'CX-36：切回原版' : 'CX-36：装备闩卫纪念';
+  }
+
+  _titleActions(G) {
+    if (!G?.weapon?.cx36Reward?.unlocked) return this.titleButtons;
+    const list = [...this.titleButtons, { ...this.titleButtons[0], id: 'cx36Skin', label: this._skinLabel(G), primary: false }];
+    const top = Math.max(10, this.safe.top + 6);
+    const bottom = Math.max(12, this.safe.bottom + 8);
+    const row = Math.min(44, Math.floor((this.height - top - bottom) / list.length));
+    const start = top + Math.round((this.height - top - bottom - row * list.length) / 2);
+    return list.map((button, index) => ({ ...button, y: start + index * row, h: row - 6 }));
+  }
+
+  _modalSkinAction(state, G) {
+    if (state === 'dead' || !G?.weapon?.cx36Reward?.unlocked) return null;
+    const primary = this.modalButtons[0];
+    return { x: primary.x, y: primary.y - 38, w: primary.w, h: 29, label: this._skinLabel(G) };
+  }
+
   _hitButton(btn, x, y) {
     if (btn.shape === 'circle') {
       return Math.hypot(x - btn.cx, y - btn.cy) <= btn.r + 8;
@@ -318,8 +338,9 @@ class CanvasUI {
       }
       if (this.layoutDraft) { this.startLayoutTouch(id, x, y); return; }
       if (state === 'title') {
-        for (const btn of this.titleButtons) {
+        for (const btn of this._titleActions(G)) {
           if (this._hitButton(btn, x, y)) {
+            if (btn.id === 'cx36Skin') { G.weapon.toggleCx36Skin(); this.dirty = true; return; }
             if (btn.id === 'gallery') { G?.modelGallery?.open(); return; }
             if (btn.id === 'layout') { this.layoutHint = ''; this.layoutDraft = { ...this.savedLayout }; this.clearTouches(); return; }
             if (btn.id === 'deploy') callbacks.deploy && callbacks.deploy();
@@ -337,6 +358,12 @@ class CanvasUI {
       }
 
       if (state === 'paused' || state === 'dead' || state === 'complete') {
+        const reward = this._modalSkinAction(state, G);
+        if (reward && this._hitButton(reward, x, y)) {
+          G.weapon.toggleCx36Skin();
+          this.dirty = true;
+          return;
+        }
         for (const btn of this.modalButtons) {
           if (this._hitButton(btn, x, y)) {
             if (btn.id === 'modalPrimary') {
@@ -549,7 +576,7 @@ class CanvasUI {
     if (state === 'title') {
       if (this.layoutDraft) { this.drawTouchLayout(ctx); return; }
       if (G.modelGallery?.active) this.drawGallery(ctx, G.modelGallery);
-      else this._renderTitle(ctx, w, h);
+      else this._renderTitle(ctx, w, h, G);
     } else if (state === 'playing' || state === 'intro') {
       this._renderHUD(ctx, w, h, G);
     } else if (state === 'paused' || state === 'dead' || state === 'complete') {
@@ -598,7 +625,7 @@ class CanvasUI {
     ctx.textAlign = 'left';
   }
 
-  _renderTitle(ctx, w, h) {
+  _renderTitle(ctx, w, h, G) {
     const sl = Math.max(18, this.safe.left + 12);
 
     // 左侧暗角遮罩，保留右侧 3D 赛博城航拍透视
@@ -679,7 +706,7 @@ class CanvasUI {
     });
 
     // 右侧按钮列
-    for (const btn of this.titleButtons) {
+    for (const btn of this._titleActions(G)) {
       let label = btn.label;
       if (btn.id === 'toggleAutoFire') label = this.autoFire ? '自动开火：已开启' : '自动开火：手动模式';
       if (btn.id === 'toggleQuality') label = this.qualityPref === 'low' ? '画质：流畅省电' : '画质：高清均衡';
@@ -1004,6 +1031,19 @@ class CanvasUI {
     const acc = stats.shots > 0 ? Math.round((stats.hits / stats.shots) * 100) + '%' : '—';
     const info = `耗时 ${fmtTime(run.time)}   ·   中继 ${run.cut}/${(run.relays && run.relays.length) || 3}   ·   击杀 ${stats.kills || 0}   ·   命中 ${acc}`;
     ctx.fillText(info, w / 2, cy + 76);
+
+    const reward = this._modalSkinAction(state, G);
+    if (reward) {
+      drawChamferRect(ctx, reward.x, reward.y, reward.w, reward.h, 7);
+      ctx.fillStyle = C.plate;
+      ctx.fill();
+      ctx.strokeStyle = C.signal;
+      ctx.stroke();
+      ctx.fillStyle = C.signalHot;
+      ctx.font = 'bold 12px sans-serif';
+      const label = state === 'complete' && !G.weapon.cx36Reward.equipped ? '奖励已解锁 · 装备闩卫纪念' : reward.label;
+      ctx.fillText(label, reward.x + reward.w / 2, reward.y + reward.h / 2 + 4);
+    }
 
     const primaryLabel = state === 'paused' ? '继续行动' : (state === 'dead' ? '立即重试' : '再次突袭');
     const secondaryLabel = '重新开始行动';
