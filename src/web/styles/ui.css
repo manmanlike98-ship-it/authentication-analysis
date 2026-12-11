@@ -1386,3 +1386,7 @@ body.gallery-open #ui { visibility: hidden; }
 .model-gallery button { padding: 8px 12px; min-height: 38px; border: 1px solid #59939b; border-radius: 3px; color: inherit; font: inherit; background: #14252e; cursor: pointer; }
 .model-gallery button:focus-visible { outline: 2px solid #9ae5ed; }
 .menu .loc-card { pointer-events: none; }
+
+.h-cross.holo i:not(.c-dot) { visibility: hidden; }
+.h-cross.holo .c-dot { width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #8bf3ff; opacity: 1; box-shadow: 0 0 0 1px rgba(0, 9, 15, .7), 0 0 5px rgba(83, 229, 240, .6); }
+.h-cross.holo.locked .c-dot { background: #ff6c78; }

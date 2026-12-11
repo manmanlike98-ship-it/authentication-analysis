@@ -886,16 +886,26 @@ class CanvasUI {
     const cx = w / 2;
     const cy = h / 2;
     const locked = !!hud.locked;
-    const gap = locked ? 4 : 6;
-    const len = locked ? 9 : 8;
-    ctx.strokeStyle = locked ? C.valorant : '#e6fbff';
-    ctx.lineWidth = locked ? 2.4 : 1.8;
-    ctx.beginPath();
-    ctx.moveTo(cx - gap - len, cy); ctx.lineTo(cx - gap, cy);
-    ctx.moveTo(cx + gap, cy); ctx.lineTo(cx + gap + len, cy);
-    ctx.moveTo(cx, cy - gap - len); ctx.lineTo(cx, cy - gap);
-    ctx.moveTo(cx, cy + gap); ctx.lineTo(cx, cy + gap + len);
-    ctx.stroke();
+    if (weapon.cx36HoloActive) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = locked ? C.valorantHot : C.signalHot;
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(0, 9, 15, 0.7)';
+      ctx.stroke();
+    } else {
+      const gap = locked ? 4 : 6;
+      const len = locked ? 9 : 8;
+      ctx.strokeStyle = locked ? C.valorant : '#e6fbff';
+      ctx.lineWidth = locked ? 2.4 : 1.8;
+      ctx.beginPath();
+      ctx.moveTo(cx - gap - len, cy); ctx.lineTo(cx - gap, cy);
+      ctx.moveTo(cx + gap, cy); ctx.lineTo(cx + gap + len, cy);
+      ctx.moveTo(cx, cy - gap - len); ctx.lineTo(cx, cy - gap);
+      ctx.moveTo(cx, cy + gap); ctx.lineTo(cx, cy + gap + len);
+      ctx.stroke();
+    }
 
     // 命中/击杀 X 反馈
     if (this.hitFlash > 0) {

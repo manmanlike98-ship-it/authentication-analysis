@@ -65,6 +65,8 @@ def classify(material):
         return "reader"
     if name == "frosted energy core":
         return "core"
+    if name == "holo lens":
+        return "optic-glass"
     if material.get("alphaMode") == "BLEND":
         return "glass"
     if name in {"cyan", "pink", "lens"}:
@@ -92,7 +94,10 @@ def convert(doc, binary):
             normals = attr(attrs["NORMAL"])
             uv = attr(attrs["TEXCOORD_0"])
             triangles = attr(primitive["indices"]).reshape(-1, 3)
-            if style in {"ceramic", "reader", "glass", "core"} or len(triangles) <= 120:
+            if (mesh["name"] == "Integrated holographic optic"
+                    or style in {"ceramic", "reader", "glass", "core"}
+                    or (style == "light" and mesh["name"] == "Detail")
+                    or len(triangles) <= 120):
                 # Keep hard edges, texture seams and the shell of the transparent insert exact.
                 nearby, faces = np.unique(triangles, return_inverse=True)
                 faces = faces.reshape(-1, 3)
@@ -127,15 +132,22 @@ def convert(doc, binary):
         offsets = np.cumsum([0] + [len(row[0]) for row in records[:-1]])
         faces = np.concatenate([row[4] + offset for row, offset in zip(records, offsets)])
         positions, normals, colors, uv = (np.concatenate([r[i] for r in records]) for i in range(4))
-        if len(positions) >= 65536:
-            raise ValueError("CX-36 batch exceeds the unsigned 16-bit index range")
         used_uv = style in {"ceramic", "core", "reader"}
+        columns = [
+            np.rint(positions * 16000),
+            np.rint(np.clip(normals, -1, 1) * 127),
+            np.rint(np.clip(colors, 0, 1) * 255),
+        ]
+        if used_uv:
+            columns.append(np.rint(np.clip(uv * 4096, -32768, 32767)))
+        # Merge only vertices with identical packed attributes, preserving normal and UV seams.
+        vertices, remap = np.unique(np.column_stack(columns).astype(np.int16), axis=0, return_inverse=True)
+        if len(vertices) >= 65536:
+            raise ValueError("CX-36 batch exceeds the unsigned 16-bit index range")
         entries.append([
-            part, style, encoded(np.rint(positions * 16000), "<i2"),
-            encoded(np.rint(np.clip(normals, -1, 1) * 127), "i1"),
-            encoded(np.rint(np.clip(colors, 0, 1) * 255), "u1"),
-            encoded(np.rint(np.clip(uv * 4096, -32768, 32767)), "<i2") if used_uv else "",
-            encoded(faces, "<u2"),
+            part, style, encoded(vertices[:, :3], "<i2"),
+            encoded(vertices[:, 3:6], "i1"), encoded(vertices[:, 6:9], "u1"),
+            encoded(vertices[:, 9:11], "<i2") if used_uv else "", encoded(remap[faces], "<u2"),
         ])
 
     images = {}
