@@ -175,8 +175,10 @@ class CanvasUI {
   }
 
   _titleActions(G) {
-    if (!G?.weapon?.cx36Reward?.unlocked) return this.titleButtons;
-    const list = [...this.titleButtons, { ...this.titleButtons[0], id: 'cx36Skin', label: this._skinLabel(G), primary: false }];
+    if (!G?.weapon?.cx36Reward?.unlocked&&!G?.weapon?.bladeReward?.unlocked) return this.titleButtons;
+    const list=[...this.titleButtons];
+    if(G.weapon.cx36Reward.unlocked)list.push({...list[0],id:'cx36Skin',label:this._skinLabel(G),primary:false});
+    if(G.weapon.bladeReward.unlocked)list.push({...list[0],id:"arcSkin",label:G.weapon.bladeReward.equipped?"弧光 · 切回原版":"弧光 · 装备极昼",primary:false});
     const top = Math.max(10, this.safe.top + 6);
     const bottom = Math.max(12, this.safe.bottom + 8);
     const row = Math.min(44, Math.floor((this.height - top - bottom) / list.length));
@@ -340,7 +342,7 @@ class CanvasUI {
       if (state === 'title') {
         for (const btn of this._titleActions(G)) {
           if (this._hitButton(btn, x, y)) {
-            if (btn.id === 'cx36Skin') { G.weapon.toggleCx36Skin(); this.dirty = true; return; }
+            if(btn.id==='arcSkin'){G.weapon.toggleBladeSkin();this.dirty=true;return;}if (btn.id === 'cx36Skin') { G.weapon.toggleCx36Skin(); this.dirty = true; return; }
             if (btn.id === 'gallery') { G?.modelGallery?.open(); return; }
             if (btn.id === 'layout') { this.layoutHint = ''; this.layoutDraft = { ...this.savedLayout }; this.clearTouches(); return; }
             if (btn.id === 'deploy') callbacks.deploy && callbacks.deploy();
@@ -554,7 +556,7 @@ class CanvasUI {
       this.pulseActions.delete('cycleWeapon');
       const inventory = G.weapon;
       if (inventory?.profiles?.length && typeof inventory.select === 'function') {
-        inventory.select((inventory.selectedIndex + 1) % inventory.profiles.length);
+        this.adsToggle=false;inventory.select((inventory.selectedIndex + 1) % inventory.profiles.length);
       }
     }
   }
@@ -869,18 +871,18 @@ class CanvasUI {
     ctx.fillRect(ammoX, st, 96, 44);
     const mag = weapon.ammo ?? 30;
     const res = weapon.reserve ?? 150;
-    const lowAmmo = mag <= 6;
+    const lowAmmo = weapon.selectedId!=="blade" && mag <= 6;
     ctx.fillStyle = lowAmmo ? C.valorant : C.signal;
     ctx.fillRect(ammoX + 93, st, 3, 44);
     ctx.fillStyle = lowAmmo ? C.valorant : C.bone;
     ctx.font = 'bold 24px monospace';
-    ctx.fillText(String(mag), ammoX + 8, st + 26);
+    ctx.fillText(weapon.arc?(weapon.arc.combo?"0"+weapon.arc.combo:"∞"):String(mag), ammoX + 8, st + 26);
     ctx.fillStyle = C.signal;
     ctx.font = 'bold 12px monospace';
-    ctx.fillText('/ ' + res, ammoX + 46, st + 25);
+    ctx.fillText(weapon.arc?weapon.arc.label:"/ "+res, ammoX + 46, st + 25);
     ctx.fillStyle = C.boneDim;
     ctx.font = '10px sans-serif';
-    ctx.fillText(weapon.state === 'reloading' ? '正在换弹...' : (weapon.name || '零点九式').slice(0, 8), ammoX + 8, st + 40);
+    ctx.fillText(weapon.arc?'防御 '+Math.ceil(weapon.arc.energy)+'%':weapon.state === 'reloading' ? '正在换弹...' : (weapon.name || '零点九式').slice(0, 8), ammoX + 8, st + 40);
 
     // 4. 中心准星（锁敌时自动变无畏红！）
     const cx = w / 2;
@@ -986,7 +988,7 @@ class CanvasUI {
         ctx.stroke();
         ctx.fillStyle = '#ffffff';
         ctx.font = btn.kind === 'fire' ? 'bold 14px sans-serif' : 'bold 12px sans-serif';
-        ctx.fillText(btn.label, btn.cx, btn.cy + 5);
+        ctx.fillText(weapon.arc?({fire:"挥斩",ads:"格挡",reload:"检视"}[btn.id]||btn.label):btn.label, btn.cx, btn.cy + 5);
       } else {
         drawChamferRect(ctx, btn.x, btn.y, btn.w, btn.h, 6);
         if (btn.id === 'autofire' && active) {
