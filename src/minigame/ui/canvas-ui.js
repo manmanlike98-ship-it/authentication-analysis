@@ -96,6 +96,13 @@ class CanvasUI {
     this.modalButtons = [];
     this.hudButtons = [];
     this.layout();
+    // Load once. Keep the live city visible until the packaged image is ready.
+    if (typeof tt !== 'undefined' && tt.createImage) {
+      const art = tt.createImage();
+      art.onload = () => { this.titleArt = art; this.dirty = true; };
+      art.onerror = () => { this.titleArt = null; };
+      art.src = 'ui/lobby-mech.jpg';
+    }
   }
 
   resize(width, height, safeArea) {
@@ -630,11 +637,22 @@ class CanvasUI {
   _renderTitle(ctx, w, h, G) {
     const sl = Math.max(18, this.safe.left + 12);
 
-    // 左侧暗角遮罩，保留右侧 3D 赛博城航拍透视
-    const veil = ctx.createLinearGradient(0, 0, w * 0.72, 0);
-    veil.addColorStop(0, 'rgba(11, 19, 28, 0.88)');
-    veil.addColorStop(0.55, 'rgba(15, 25, 35, 0.56)');
-    veil.addColorStop(1, 'rgba(15, 25, 35, 0.05)');
+    // Hold the mech's visor between the title and the action column.
+    const art = this.titleArt;
+    if (art) {
+      const scale = Math.max(w / art.width, h / art.height);
+      const aw = art.width * scale, ah = art.height * scale;
+      ctx.fillStyle = '#050e1b';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(art, w * .46 - aw * .34, (h - ah) * .35, aw, ah);
+    }
+    const veil = ctx.createLinearGradient(0, 0, w, 0);
+    veil.addColorStop(0, '#050e1b');
+    veil.addColorStop(.12, '#050e1b');
+    veil.addColorStop(.32, 'rgba(5,14,27,.65)');
+    veil.addColorStop(.45, 'rgba(5,14,27,.04)');
+    veil.addColorStop(.65, 'rgba(5,14,27,.08)');
+    veil.addColorStop(1, 'rgba(5,14,27,.82)');
     ctx.fillStyle = veil;
     ctx.fillRect(0, 0, w, h);
 
@@ -657,10 +675,10 @@ class CanvasUI {
 
     ctx.fillStyle = C.signal;
     ctx.font = '11px sans-serif';
-    ctx.fillText('第七街区 · 赛博雨夜单兵突击', lx + 106, topY + 14);
+    if (w > 740) ctx.fillText('第七街区 · 赛博雨夜单兵突击', lx + 106, topY + 14);
 
     // 主标题
-    const titleSize = h < 360 ? 38 : 48;
+    const titleSize = Math.min(h < 360 ? 38 : 48, Math.floor(w * .073));
     ctx.fillStyle = 'rgba(255, 70, 85, 0.32)';
     ctx.font = `900 ${titleSize}px sans-serif`;
     ctx.fillText('零点突击', lx - 2, topY + titleSize + 20);
@@ -670,14 +688,15 @@ class CanvasUI {
     // 副标题简述
     ctx.fillStyle = C.boneDim;
     ctx.font = '12px sans-serif';
-    ctx.fillText('切断分布在城市三处的中继闸，突破封锁并击败主控机甲 · 闩卫。', lx, topY + titleSize + 44);
+    ctx.fillText('切断三处中继闸，突破城区封锁。', lx, topY + titleSize + 44);
+    ctx.fillText('进入能源熔炉，击败机甲「闩卫」。', lx, topY + titleSize + 62);
 
     // 三幕战役卡片（ACT 01 / 02 / 03）
-    const cardAreaW = Math.min(440, w - sl - 236);
+    const cardAreaW = Math.min(440, this.titleButtons[0].x - lx - 12);
     const gap = 8;
     const cardW = Math.floor((cardAreaW - gap * 2) / 3);
-    const cardY = topY + titleSize + 60;
     const cardH = h < 360 ? 52 : 60;
+    const cardY = h - Math.max(18, this.safe.bottom + 10) - cardH;
     const acts = [
       { k: 'ACT 01', t: '霓虹城区', d: '切断三处中继闸', accent: C.valorant },
       { k: 'ACT 02', t: '北区物流站', d: '回收加密数据', accent: C.signal },

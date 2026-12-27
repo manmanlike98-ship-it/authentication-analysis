@@ -19,6 +19,8 @@ def main():
 
     html = (WEB / "index.html").read_text(encoding="utf-8")
     css = (WEB / "styles" / "ui.css").read_text(encoding="utf-8")
+    lobby = base64.b64encode((WEB / "lobby-mech.jpg").read_bytes()).decode("ascii")
+    css = css.replace("../lobby-mech.jpg", "data:image/jpeg;base64," + lobby)
     code = (WEB / "js" / "app.bundle.js").read_text(encoding="utf-8")
     code = re.sub(r"</script", lambda _: r"<\/script", code, flags=re.IGNORECASE)
 
