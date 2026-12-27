@@ -10142,11 +10142,12 @@ function createCampaign(i, city, root, regions, arena) {
     object.castShadow=false;
   }
   function gate(x,z,rotation,name) {
-    const group=new T.Group();group.position.set(x,0,z);group.rotation.y=rotation;root.add(group);
+    // Both checkpoints are approached from the negative side of their axis.
+    const group=new T.Group();group.position.set(x,0,z);group.rotation.y=rotation+Math.PI;root.add(group);
     mesh(group,new T.BoxGeometry(8,3.6,.22),metal,0,1.8,0);
     for(let y=.18;y<3.5;y+=.22)mesh(group,new T.BoxGeometry(7.9,.045,.1),steel,0,y,.15);
     mesh(group,new T.BoxGeometry(7.7,.15,.035),orange,0,.6,.18);
-    label(group,name,4.2,2,.2,"yellow");
+    label(group,name,4.2,2,.215,"yellow");
     const box=rotation===0?{min:[x-4,0,z-.15],max:[x+4,3.6,z+.15]}:{min:[x-.15,0,z-4],max:[x+.15,3.6,z+4]};
     const item={group,box,open:false,progress:0,target:0,collider:null};
     item.collider=i.physics.addBox(box.min,box.max,{surface:"metal",tag:"campaign-gate"});
@@ -10546,6 +10547,12 @@ function buildCyberSkylineBackdrop(T, root) {
         : (rnd() < 0.5 ? "#121e33" : "#17253e");
       c.fillStyle = bodyCol;
       c.fillRect(x, topY, bw + 1, bh);
+      // Fold each silhouette into a glass face and a darker service core.
+      const split = x + Math.floor(bw * (.57 + .13 * Math.sin(x * .6)));
+      c.fillStyle = outerLayer ? "rgba(4,14,35,.22)" : "rgba(3,10,22,.48)";
+      c.fillRect(split, topY, x + bw - split, bh);
+      c.fillStyle = "rgba(157,208,255,.18)";
+      c.fillRect(split, topY, 1, bh);
 
       // Stepped crown / spire on taller towers
       const accent = accents[Math.floor(rnd() * accents.length)];
@@ -10566,6 +10573,12 @@ function buildCyberSkylineBackdrop(T, root) {
       c.globalAlpha = outerLayer ? 0.45 : 0.85;
       c.fillRect(x + 2, topY, Math.max(4, bw - 4), outerLayer ? 2 : 3);
       c.globalAlpha = 1;
+      const spill = c.createLinearGradient(0, topY, 0, topY + 48);
+      spill.addColorStop(0, accent); spill.addColorStop(1, bodyCol);
+      c.fillStyle = spill;
+      c.globalAlpha = outerLayer ? .1 : .28;
+      c.fillRect(x+2, topY + 3, split-x-2, 45);
+      c.globalAlpha = 1;
 
       // Dense, lively illuminated office/apartment window grid
       const cols = Math.max(3, Math.floor((bw - 10) / 7));
@@ -10577,9 +10590,11 @@ function buildCyberSkylineBackdrop(T, root) {
         for (let col = 0; col < cols; col++) {
           if (rnd() > winRate) continue;
           const t = rnd();
-          c.fillStyle = t < 0.46 ? "#ffd98a" : t < 0.82 ? "#6eeeff" : "#ff82c4";
+          c.fillStyle = outerLayer ? (t < .25 ? "#ecc99b" : "#8fb6e2")
+            : (t < .42 ? "#ffd98a" : t < .93 ? "#6eeeff" : accent);
           c.globalAlpha = outerLayer ? (0.32 + rnd() * 0.35) : (0.52 + rnd() * 0.45);
-          c.fillRect(wx0 + col * 7, wy0 + r * 9, 4, 5);
+          if (wx0 + col * 7 > split) c.globalAlpha *= .42;
+          c.fillRect(wx0 + col * 7, wy0 + r * 9, floorHot ? 6 : 4, floorHot ? 3 : 5);
         }
       }
       c.globalAlpha = 1;
@@ -10597,6 +10612,13 @@ function buildCyberSkylineBackdrop(T, root) {
       x += bw - Math.round(rnd() * 6);
     }
 
+    // Bake mist into the two existing parallax cards, leaving their sky cutouts intact.
+    const mist = c.createLinearGradient(0, H * .4, 0, H);
+    mist.addColorStop(0,"rgba(43,81,122,0)");
+    mist.addColorStop(1,outerLayer?"rgba(68,99,146,.84)":"rgba(39,67,101,.60)");
+    c.globalCompositeOperation="source-atop";
+    c.fillStyle=mist;c.fillRect(0,0,W,H);
+    c.globalCompositeOperation="source-over";
     const tex = new T.CanvasTexture(cv);
     tex.colorSpace = T.SRGBColorSpace;
     tex.wrapS = T.RepeatWrapping;
@@ -11030,7 +11052,7 @@ function createCinematicDistrict(i, root, regions) {
   box(metal,2,.6,1.9,15,10.5,craneZ);
   for(const dx of [-.75,.75])rod(black,[15+dx,10.3,craneZ],[15+dx,7.5,craneZ],.025);
   box(orange,2.3,.2,1.2,15,7.45,craneZ);
-  label("北区物流", "NORTH LOGISTICS / 02",5,1.15,3,8.6,craneZ-.64);
+  label("北区物流", "NORTH LOGISTICS / 02",5,1.15,3,8.6,craneZ-.64,Math.PI);
   // Clamps and reinforcing ribs on existing container walls, clear of objectives.
   for(const [x,z,length] of [[14,60,11.8],[22,67,11.8],[13,75,8.1]]) {
     for(let dx=-length/2+.5;dx<length/2;dx+=1.5) {
@@ -11062,25 +11084,53 @@ function createCinematicDistrict(i, root, regions) {
   const furnaceLamp=lamp(94,2.7,-14.9,0xffa254,24,11);
   updates.push((dt,t)=>{furnaceLamp.userData.nrBase=24*(.92+.05*Math.sin(t*3.1)+.03*Math.sin(t*9.3));});
 
-  // 湿滑霓虹路面多色反光光池（青 / 品红 / 珊瑚红 / 琥珀）
-  function makePoolMat(hex,alpha=.115) {
-    const pm=new T.ShaderMaterial({
-      uniforms:{uColor:{value:new T.Color(hex)},uAlpha:{value:alpha}},
-      vertexShader:"varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
-      fragmentShader:"varying vec2 vUv;uniform vec3 uColor;uniform float uAlpha;void main(){vec2 p=vUv*2.0-1.0;float f=pow(max(0.0,1.0-dot(p,p)),2.0);gl_FragColor=vec4(uColor,f*uAlpha);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>}",
-      transparent:true,depthWrite:false,blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-1
-    });
-    return pm;
-  }
-  const poolCyan=makePoolMat(0x46ecff,.12),poolPink=makePoolMat(0xff3898,.115),poolCoral=makePoolMat(0xff4655,.12),poolAmber=makePoolMat(0xffb452,.095);
-  for(const [x,z,w,d,pm] of [
+  // One instanced pass for street pools. The long wet-road glint faces the
+  // viewer, while ripple breakup stays pinned to the asphalt when turning.
+  const poolCyan=[0x46ecff,.12],poolPink=[0xff3898,.115],poolCoral=[0xff4655,.12],poolAmber=[0xffb452,.095];
+  const pools=[
     [-46,-2.5,9,7,poolCyan],[-34,3.2,8,7,poolPink],[-21,-2.2,9,7,poolCoral],[-10,3.0,8,7,poolCyan],
     [10,-2.5,9,7,poolPink],[23,3.2,8,7,poolCyan],[36,-2.4,9,7,poolAmber],[46,2.8,8,7,poolCoral],
     [-33.5,-20.5,8,8,poolCyan],[0,26.5,8,8,poolCoral],[34.5,-20.5,8,8,poolCyan],
     [0,-14,7,8,poolCyan],[0,14,7,8,poolPink],[3,78,7,6,poolCyan],[132,0,6,6,poolCyan]
-  ]) {
-    const m=new T.Mesh(new T.PlaneGeometry(w,d).rotateX(-Math.PI/2),pm);m.position.set(x,.013,z);m.renderOrder=1;group.add(m);
-  }
+  ];
+  const roadPower={value:1},poolGeometry=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
+  const poolMat=new T.ShaderMaterial({
+    uniforms:{uStreetPower:roadPower},
+    vertexShader:`attribute vec4 aGlow;
+      varying vec4 vGlow;varying vec2 vRoad,vAxis;uniform float uStreetPower;
+      void main(){
+        vec2 center=(modelMatrix*instanceMatrix[3]).xz;
+        vec2 delta=cameraPosition.xz-center;
+        vAxis=delta*inversesqrt(max(dot(delta,delta),0.001));
+        vRoad=vec2(uv.x,1.0-uv.y)*2.0-1.0;
+        vGlow=aGlow;
+        if(abs(center.y)<15.0 && center.x<58.0) vGlow.a*=uStreetPower;
+        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.0);
+      }`,
+    fragmentShader:`varying vec4 vGlow;varying vec2 vRoad,vAxis;
+      void main(){
+        float falloff=max(0.0,1.0-dot(vRoad,vRoad));
+        float glint=dot(vRoad,vec2(-vAxis.y,vAxis.x));
+        float grain=${mobile?"1.0":"0.88+0.12*sin(vRoad.x*57.0+sin(vRoad.y*33.0))*sin(vRoad.y*71.0)"};
+        float sheen=0.72+0.84/(1.0+glint*glint*48.0);
+        gl_FragColor=vec4(vGlow.rgb,vGlow.a*falloff*falloff*sheen*grain);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-1
+  });
+  const poolMesh=new T.InstancedMesh(poolGeometry,poolMat,pools.length);
+  const tint=new Float32Array(pools.length*4);
+  pools.forEach(([x,z,w,d,[hex,alpha]],index)=>{
+    new T.Color(hex).toArray(tint,index*4);tint[index*4+3]=alpha;
+    poolMesh.setMatrixAt(index,new T.Matrix4().makeScale(w,1,d).setPosition(x,.013,z));
+  });
+  poolGeometry.setAttribute("aGlow",new T.InstancedBufferAttribute(tint,4));
+  poolMesh.name="nr-street-reflections";poolMesh.renderOrder=1;group.add(poolMesh);
+  updates.push(dt=>{
+    const blackout=i.level?.power?.active;
+    roadPower.value+=((blackout ? .08 : 1)-roadPower.value)*(1-Math.exp(-dt*(blackout?7:3.8)));
+  });
 
   // Steam is an instanced camera-facing shader, fixed to actual roof/vent outlets.
   const outlets=[[-38,.2,7.8,1],[-6,.2,-6.5,.65],[-17,8.2,67,1.1],[94,13.7,-19,1.2],[109,12.4,-19,1.8],[108,14.4,27,1.8],[120,12.8,27,1.5]];
@@ -11152,13 +11202,25 @@ function createCinematicDistrict(i, root, regions) {
   for(const [x,z,w,d] of [[-8.2,60,3,4],[14,60,4,12],[76,-18,6,4],[94,-19,9,9],[72,5.4,4,3],[-47,8.4,1,2]]) {
     const m=new T.Mesh(new T.PlaneGeometry(w,d).rotateX(-Math.PI/2),stainMat);m.position.set(x,.014,z);group.add(m);
   }
-  for(const [x,z,word] of [[-8,5.6,"KEEP CLEAR"],[0,48,"LOGISTICS"],[63,0,"ENERGY / 03"],[124,0,"EXTRACTION"]]) {
+  for(const [x,z,word,yaw,ink] of [
+    [-8,5.6,"KEEP CLEAR",0,null],
+    [0,48,"LOGISTICS / 02",Math.PI,"#89ebfc"],
+    [63,0,"ENERGY / 03",-Math.PI/2,"#ffc06a"],
+    [124,0,"EXTRACTION",-Math.PI/2,"#75ffbf"]
+  ]) {
     const c=document.createElement("canvas");c.width=512;c.height=128;const ctx=c.getContext("2d");
-    ctx.fillStyle="rgba(188,173,122,.68)";ctx.font="700 57px monospace";ctx.textAlign="center";ctx.fillText(word,256,83,470);
+    ctx.fillStyle=ink||"rgba(188,173,122,.68)";ctx.font="700 57px monospace";ctx.textAlign="center";ctx.fillText(word,256,83,ink?340:470);
+    if(ink){
+      ctx.strokeStyle=ink;ctx.lineWidth=10;
+      for(const u of [40,472])for(const v of [16,62]){
+        ctx.beginPath();ctx.moveTo(u-27,v+33);ctx.lineTo(u,v);ctx.lineTo(u+27,v+33);ctx.stroke();
+      }
+    }
     for(let n=0;n<450;n++)ctx.clearRect(rand(0,512),rand(0,128),rand(1,5),rand(1,4));
     const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;
     const material=new T.MeshStandardMaterial({map:tx,transparent:true,depthWrite:false,roughness:.85,polygonOffset:true,polygonOffsetFactor:-2});
-    const mesh=new T.Mesh(new T.PlaneGeometry(4.2,1.05).rotateX(-Math.PI/2),material);mesh.position.set(x,.016,z);group.add(mesh);
+    const mesh=new T.Mesh(new T.PlaneGeometry(4.2,1.05).rotateX(-Math.PI/2),material);
+    mesh.rotation.y=yaw;mesh.position.set(x,.016,z);group.add(mesh);
   }
 
   // A real console display, updated at 4 Hz with the live campaign state.
@@ -15895,8 +15957,26 @@ function buildBountyLevel(i) {
 
   // 4 Phase-1 Energy Barriers
   const gateBarriers = [];
+  // The grid and opposing chevrons share a texture and remain readable from either side.
+  const field = document.createElement("canvas");
+  field.width=512;field.height=256;
+  const grid=field.getContext("2d");
+  grid.fillStyle="rgba(255,174,67,.32)";grid.fillRect(0,0,512,256);
+  grid.fillStyle="rgba(255,218,134,.4)";
+  for(let u=0;u<512;u+=32) grid.fillRect(u,0,1,256);
+  for(let v=0;v<256;v+=32) grid.fillRect(0,v,512,1);
+  grid.fillStyle="#ffc361";grid.strokeStyle="#ffe1a5";grid.lineWidth=7;
+  for(const y of [6,246]) grid.fillRect(0,y,512,4);
+  for(const side of [-1,1])for(let j=0;j<3;j++){
+    const u=256+side*(50+j*31);
+    grid.beginPath();grid.moveTo(u,98);grid.lineTo(u-side*19,128);grid.lineTo(u,158);grid.stroke();
+  }
+  grid.beginPath();grid.arc(256,116,11,Math.PI,Math.PI*2);grid.stroke();
+  grid.fillRect(238,116,36,34);grid.fillStyle="#553016";grid.fillRect(253,124,6,17);
+  const fieldMap=new T.CanvasTexture(field);fieldMap.colorSpace=T.SRGBColorSpace;
+  const fieldMat=new T.MeshBasicMaterial({map:fieldMap,transparent:true,opacity:.78,depthWrite:false});
   const makeGateBarrier = (w, h, d, x, y, z) => {
-    const mat = new T.MeshBasicMaterial({ color: 0xffb442, transparent: true, opacity: 0.42, side: T.DoubleSide, depthWrite: false });
+    const mat = fieldMat;
     const mesh = new T.Mesh(new T.BoxGeometry(w, h, d), mat);
     mesh.position.set(x, y, z); mesh.userData.noMerge = true; city.dynRoot.add(mesh);
     const col = i.physics.addBox([x - w / 2, 0, z - d / 2], [x + w / 2, h, z + d / 2], { surface: "metal", tag: "foundry-gate" });
@@ -15964,6 +16044,7 @@ function buildBountyLevel(i) {
   screenCanvas.width = 512; screenCanvas.height = 256;
   const sctx = screenCanvas.getContext("2d");
   const screenTex = new T.CanvasTexture(screenCanvas);
+  screenTex.colorSpace = T.SRGBColorSpace;
   const screenMat = new T.MeshBasicMaterial({ map: screenTex });
   archBatch.add(wSteelDark, Ee(21.1, 4.8, -15.4, 21.5, 12.4, -0.2, 0.04), TINT_DARK);
   const mainScreen = new T.Mesh(new T.PlaneGeometry(14.6, 7.2), screenMat);
@@ -15973,35 +16054,63 @@ function buildBountyLevel(i) {
   const subScreen = new T.Mesh(new T.PlaneGeometry(6.8, 3.4), screenMat);
   subScreen.position.set(0, 7.2, 15.6); subScreen.rotation.y = Math.PI;
   subScreen.userData.noMerge = true; city.dynRoot.add(subScreen);
+  function drawFoundryMap(relayPhase) {
+    // Arena coordinates are north-up (-Z) here. Only public objective states
+    // appear on these screens, never loot rolls, hunters or a pending exit pair.
+    const accent=relayPhase?"#70edff":"#73f8bd";
+    sctx.fillStyle="#0b2032";sctx.fillRect(26,36,222,185);
+    sctx.lineWidth=1;sctx.strokeStyle="#20425b";
+    for(let x=26;x<248;x+=37)sctx.strokeRect(x,36,37,185);
+    for(let z=36;z<221;z+=37)sctx.strokeRect(26,z,222,37);
+    sctx.lineWidth=3;sctx.strokeStyle="#375567";
+    sctx.strokeRect(83,82,108,93);
+    sctx.fillStyle="#193344";sctx.fillRect(96,95,82,67);
+    sctx.strokeStyle=accent;sctx.strokeRect(96,95,82,67);
+    sctx.textAlign="center";sctx.fillStyle=accent;sctx.font="bold 17px 'Microsoft YaHei','PingFang SC',sans-serif";
+    sctx.fillText("北",137,60);sctx.fillText("熔炉",137,135);
+    let count=0;
+    const nodes=relayPhase?clues:extractions;
+    for(const node of nodes){
+      if(!relayPhase&&!node.active)continue;
+      const x=137+node.pos.x*1.85,y=128+node.pos.z*1.85;
+      const color=relayPhase?(node.completed?"#67a293":node.repaired?accent:"#ffbf64"):accent;
+      if(!relayPhase||node.completed) count++;
+      sctx.fillStyle=color;sctx.fillRect(x-12,y-12,24,24);
+      sctx.fillStyle="#071022";sctx.font="bold 18px monospace";
+      if(relayPhase&&node.completed){
+        sctx.strokeStyle="#071022";sctx.beginPath();sctx.moveTo(x-7,y);
+        sctx.lineTo(x-2,y+5);sctx.lineTo(x+7,y-5);sctx.stroke();
+      }else sctx.fillText(relayPhase?node.code:"E",x,y+6);
+    }
+    sctx.textAlign="left";sctx.fillStyle=accent;sctx.font="bold 19px monospace";
+    sctx.fillText(relayPhase?"01   //   RELAYS":"03   //   EXTRACT",270,62);
+    sctx.fillStyle="#ecf4ff";sctx.font="bold 31px 'Microsoft YaHei','PingFang SC',sans-serif";
+    sctx.fillText(relayPhase?"中继闸  "+count+" / 3":"撤离点  "+count+" / 2",270,116,216);
+    sctx.font="19px 'Microsoft YaHei','PingFang SC',sans-serif";sctx.fillStyle="#c1d4e8";
+    sctx.fillText(relayPhase?"收集零件，修复后拉闸":"前往绿色撤离区",270,165,216);
+    sctx.fillStyle=relayPhase?"#ffbf64":accent;
+    sctx.fillText(relayPhase?"橙色待修  青色可拉":"双点开放  停止复活",270,199,216);
+  }
   let lastScreenDraw = -1, lastScreenPhase = -1;
   function updateFoundryScreens(phase, bossRatio, bossAlive, timeSec) {
-    if (phase === lastScreenPhase && timeSec - lastScreenDraw < (isMob ? 0.8 : 0.14)) return;
+    if (phase === lastScreenPhase && timeSec >= lastScreenDraw &&
+        timeSec - lastScreenDraw < (isMob ? .8 : phase === 2 ? .14 : .4)) return;
     lastScreenPhase = phase;
     lastScreenDraw = timeSec;
     const W = 512, H = 256;
-    sctx.fillStyle = phase === 2 && Math.sin(timeSec * 8) > 0 ? "#24040e" : "#071022";
+    sctx.fillStyle = phase === 2 ? "#210c19" : "#071022";
     sctx.fillRect(0, 0, W, H);
     sctx.strokeStyle = phase === 2 ? "#ff2a6d" : phase === 3 ? "#10b981" : "#00f0ff";
     sctx.lineWidth = 4; sctx.strokeRect(8, 8, W - 16, H - 16);
-    if (phase === 1) {
-      sctx.fillStyle = "#00f0ff"; sctx.font = "bold 28px monospace"; sctx.textAlign = "center";
-      sctx.fillText("ZERO BOUNTY // FOUNDRY LOCKED", W / 2, 74);
-      sctx.fillStyle = "#e2e8f0"; sctx.font = "bold 20px sans-serif";
-      sctx.fillText("暗网情报搜证中 · 4名特工已投放", W / 2, 130);
-      const scanX = ((timeSec * 140) % (W - 80)) + 40;
-      sctx.fillStyle = "#00f0ff"; sctx.fillRect(scanX, 170, 26, 8);
-    } else if (phase === 2) {
-      sctx.fillStyle = "#ff2a6d"; sctx.font = "bold 54px sans-serif"; sctx.textAlign = "center";
+    if (phase === 2) {
+      sctx.fillStyle = "#ff2a6d"; sctx.font = "bold 54px 'Microsoft YaHei','PingFang SC',sans-serif"; sctx.textAlign = "center";
       sctx.fillText("! 警告：有人入侵 !", W / 2, 92);
       sctx.fillStyle = "#fde68a"; sctx.font = "bold 22px monospace";
       sctx.fillText(bossAlive ? `BOSS ZW-07 HP: ${Math.max(0, Math.round(bossRatio * 100))}%` : "CORE DROPPED!", W / 2, 146);
       sctx.fillStyle = "#330a18"; sctx.fillRect(66, 174, W - 132, 22);
       sctx.fillStyle = "#ff2a6d"; sctx.fillRect(66, 174, (W - 132) * Math.max(0, bossRatio), 22);
     } else {
-      sctx.fillStyle = "#10b981"; sctx.font = "bold 36px sans-serif"; sctx.textAlign = "center";
-      sctx.fillText("零点核心已激活 · 封锁撤离", W / 2, 110);
-      sctx.fillStyle = "#a7f3d0"; sctx.font = "22px monospace";
-      sctx.fillText("DOUBLE EXTRACTION OPEN // NO RESPAWN", W / 2, 165);
+      drawFoundryMap(phase===1);
     }
     screenTex.needsUpdate = true;
   }
