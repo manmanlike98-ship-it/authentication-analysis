@@ -1272,11 +1272,23 @@ kbd { display: inline-block; font: 500 10px/1 var(--f-mono); color: var(--bone);
   clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
 }
 .mech-view-panel {
+  box-sizing: border-box;
+  width: min(360px, 29vw);
+  left: max(12px, 1.6vw);
+  top: max(12px, 2.5vh);
+  max-height: 93vh;
+  overflow-y: auto;
+  padding: clamp(10px, 1vw, 18px);
   background: rgba(15, 25, 35, .92);
   border-left: 3px solid var(--valorant);
   clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
 }
 .mech-view-panel small { color: var(--valorant-hot); }
+@media (max-width: 1050px) {
+  .mech-view-panel b { font-size: 15px; }
+  .mech-view-panel small, .mech-view-panel span { display: none; }
+  .mech-view-panel button { padding: 5px; font-size: 11px; }
+}
 .mech-view-panel button.selected {
   border-color: var(--valorant);
   background: rgba(255, 70, 85, .22);
