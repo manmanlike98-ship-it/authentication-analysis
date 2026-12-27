@@ -1,4 +1,11 @@
-# 霓虹突击（抖音小游戏工程）
+# 零点突击（抖音小游戏与 Web）
+
+## 大厅机甲与战斗视觉
+
+- 浏览器版可在标题页进入战术大厅，或打开 `src/web/index.html?lobby=1`。Web 版与抖音标题页分别使用高清和轻量版机甲背景。
+- [大厅机甲白模](art/models/lobby-mech/HY3D-mech.glb) 由混元 3D V3.6 根据[补全的三视图](art/models/lobby-mech/turnaround.png)生成。[正交三视图](art/models/lobby-mech/white-views.png)直接由该网格渲染。高模未绑定骨骼、未贴图，独立存放于美术目录，游戏仍使用原有闩卫 Boss。
+- ARC-07 在静态表面留下沿挥刀方向冷却的斩痕。水面触发水花，移动目标和闸门只触发瞬时效果。枪械仍保留弹孔。运行 `node scripts/check_blade.cjs` 检查连段、冲刺、命中分流、裁切和回收。
+- 战役新增湿路霓虹与断电联动。四人猎杀的熔炉屏幕会依次显示中继进度、Boss 血量、开放的撤离点。
 
 基于 Three.js（WebGL 2）赛博雨夜 3D FPS 原型改造的**抖音小游戏（路线 A）+ 浏览器双端调试工程**。
 
