@@ -1,0 +1,53 @@
+name: Hunt boss model and independent checks
+on:
+  push:
+    branches: ['art/hunt-crystal-warden']
+    paths:
+      - 'art/models/hunt-crystal-warden/*.cjs'
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: art/models/hunt-crystal-warden
+      - name: Generate rigid-part production and white study meshes
+        working-directory: art/models/hunt-crystal-warden
+        run: node build.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hunt-crystal-warden
+          path: art/models/hunt-crystal-warden/out/
+          if-no-files-found: error
+          retention-days: 30
+  audit:
+    needs: model
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: art/models/hunt-crystal-warden
+      - uses: actions/download-artifact@v4
+        with:
+          name: hunt-crystal-warden
+          path: art/models/hunt-crystal-warden/out/
+      - name: Re-open exported GLB and verify reference tolerances
+        working-directory: art/models/hunt-crystal-warden
+        run: node verify.cjs
+      - name: Validate both GLBs with Khronos glTF Validator
+        working-directory: art/models/hunt-crystal-warden
+        run: |
+          npm install --no-audit --no-fund --no-save --ignore-scripts gltf-validator@2.0.0-dev.3.10
+          node validate.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hunt-crystal-warden-qa
+          path: art/models/hunt-crystal-warden/qa/
+          retention-days: 30
