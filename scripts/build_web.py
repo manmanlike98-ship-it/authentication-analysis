@@ -14,11 +14,15 @@ def inline_png_uri(path: Path) -> str:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mobile", action="store_true", help="Build the phone browser entry point")
+    target = parser.add_mutually_exclusive_group()
+    target.add_argument("--mobile", action="store_true", help="Build the phone browser entry point")
+    target.add_argument("--boss", action="store_true", help="Start at the campaign boss for playtesting")
     args = parser.parse_args()
 
     html = (WEB / "index.html").read_text(encoding="utf-8")
     css = (WEB / "styles" / "ui.css").read_text(encoding="utf-8")
+    lobby = base64.b64encode((WEB / "lobby-mech.jpg").read_bytes()).decode("ascii")
+    css = css.replace("../lobby-mech.jpg", "data:image/jpeg;base64," + lobby)
     code = (WEB / "js" / "app.bundle.js").read_text(encoding="utf-8")
     code = re.sub(r"</script", lambda _: r"<\/script", code, flags=re.IGNORECASE)
 
@@ -38,7 +42,16 @@ def main():
             raise ValueError(f"Expected one asset reference: {source}")
         html = html.replace(source, inline)
     release_dir = ROOT / "releases" / "web"
-    if args.mobile:
+    if args.boss:
+        # file:// shortcuts cannot reliably pass URL parameters on every desktop.
+        entry = "new URLSearchParams(location.search)"
+        if html.count(entry) != 1:
+            raise ValueError("Expected one game launch parameter parser")
+        html = html.replace(entry, "new URLSearchParams(location.search||'?stage3=1&bossnow=1&autostart=1')")
+        html = html.replace("<title>零点突击 · ZERO BREACH</title>", "<title>零点突击 · 闩卫实战</title>")
+        out = release_dir / "zero-breach-boss.html"
+        out_named = None
+    elif args.mobile:
         html = html.replace("<title>零点突击 · ZERO BREACH</title>", "<title>零点突击 · 手机单文件版</title>")
         out = release_dir / "mobile" / "index.html"
         out_named = release_dir / "零点突击-手机单文件版.html"
