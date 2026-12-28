@@ -81,3 +81,10 @@ python scripts\export_copyright_source.py --name "霓虹突击游戏软件" --ve
 - [ ] 移动端默认启用前向渲染精简分支、预导出音效为 MP3/OGG
 - [ ] 接入抖音小游戏能力（激励视频广告、录屏分享、自动开火与辅助瞄准）
 - [ ] 提交软著登记与抖音后台 ICP 备案
+
+
+## 网页双入口
+
+运行 `python scripts/build_web.py` 后，将 `releases/web/zero-breach.html` 和 `releases/web/vista.html` 放在同一目录。机甲战役标题页可打开蝴蝶大厅，蝴蝶大厅封面可返回战役。两个模式分别启动，切换时会重新加载页面。
+
+战役使用 `src/web/js/app.bundle.js`，并与抖音小游戏同步。星港、双潮等地图使用上游压缩版 `src/web/js/vista.bundle.js`，仅在网页入口提供。两个模式的后续代码修改需分别验证。

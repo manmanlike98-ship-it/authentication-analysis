@@ -27,5 +27,14 @@
 </div>
 <script src="./js/app.bundle.js"></script>
 
+<script>
+const modeLinkObserver=new MutationObserver(()=>{
+ const title=document.querySelector('.m-title[data-s="title"]');
+ if(!title)return;
+ title.insertAdjacentHTML('beforeend','<a style="position:absolute;top:10px;left:12px;z-index:9999;color:#a0ffff;background:#091623e8;padding:7px 12px;border-left:2px solid #60ffff;font:600 13px sans-serif;text-decoration:none;pointer-events:auto" href="./vista.html">蝴蝶大厅 · 星港与双潮</a>');
+ modeLinkObserver.disconnect();
+});
+modeLinkObserver.observe(document.body,{childList:true,subtree:true});
+</script>
 </body>
 </html>

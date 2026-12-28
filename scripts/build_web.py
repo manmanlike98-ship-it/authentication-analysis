@@ -42,6 +42,17 @@ def main():
             raise ValueError(f"Expected one asset reference: {source}")
         html = html.replace(source, inline)
     release_dir = ROOT / "releases" / "web"
+    release_dir.mkdir(parents=True, exist_ok=True)
+    vista = (WEB / "vista.html").read_text(encoding="utf-8")
+    styles = (WEB / "styles/vista.css").read_text(encoding="utf-8")
+    engine = (WEB / "js/vista.bundle.js").read_text(encoding="utf-8")
+    vista = vista.replace('./index.html', './zero-breach.html')
+    vista = vista.replace('./icon-192.png', icon_192_uri).replace('./favicon.png', favicon_uri)
+    vista = vista.replace('<link rel="stylesheet" href="./styles/vista.css">', f"<style>{styles}</style>")
+    vista = vista.replace('<script src="./js/vista.bundle.js"></script>', '<script>' + engine + '</script>')
+    (release_dir / "vista.html").write_text(vista, encoding="utf-8")
+    if args.mobile:
+        html = html.replace('./vista.html', '../vista.html')
     if args.boss:
         # file:// shortcuts cannot reliably pass URL parameters on every desktop.
         entry = "new URLSearchParams(location.search)"
@@ -62,7 +73,7 @@ def main():
     out.write_text(html, encoding="utf-8")
     print(out)
     if out_named is not None:
-        out_named.write_text(html, encoding="utf-8")
+        out_named.write_text(html.replace("../vista.html", "./vista.html"), encoding="utf-8")
         print(out_named)
 
 
